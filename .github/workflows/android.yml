@@ -1,0 +1,30 @@
+name: Build Home Control APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build and test Android application
+        run: bash build_apk.sh
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Home-Control-APK
+          path: Home_Control.apk
+          if-no-files-found: error
+          retention-days: 30

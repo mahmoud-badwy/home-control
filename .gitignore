@@ -1,0 +1,10 @@
+.dart_tool/
+.packages
+.flutter-plugins*
+build/
+android/.gradle/
+android/local.properties
+android/app/build/
+.idea/
+*.iml
+Home_Control.apk
