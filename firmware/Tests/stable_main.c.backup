@@ -1,0 +1,1653 @@
+/* Home Appliances Control -- single-file integration firmware.
+ * TM4C123GH6PM / IAR EWARM / 16 MHz system clock.
+ * Based on the supplied course drivers and protocol (Ahmedhh).
+ * Keep the existing working project and inc/tm4c123gh6pm.h.
+ * For low-voltage bench testing only; disconnect mains.
+ * The three IRQ handlers are registered at runtime, without a new startup file.
+ */
+#include <stdint.h>
+#include <intrinsics.h>
+#include "inc/tm4c123gh6pm.h"
+
+
+/******************************************************************************
+ * File: dio.h
+ * Module: DIO (Digital Input/Output)
+ * Description: Header file for TM4C123GH6PM GPIO Driver
+ * Author: Ahmedhh
+ * Date: November 22, 2025
+ ******************************************************************************/
+
+#ifndef DIO_H_
+#define DIO_H_
+
+/******************************************************************************
+ *                              Definitions                                    *
+ ******************************************************************************/
+
+/*
+ * Port Definitions
+ * Used to select the GPIO port in DIO functions.
+ */
+#define PORTA       0
+#define PORTB       1
+#define PORTC       2
+#define PORTD       3
+#define PORTE       4
+#define PORTF       5
+
+/*
+ * Pin Definitions
+ * Used to select the GPIO pin in DIO functions.
+ */
+#define PIN0        0
+#define PIN1        1
+#define PIN2        2
+#define PIN3        3
+#define PIN4        4
+#define PIN5        5
+#define PIN6        6
+#define PIN7        7
+
+/*
+ * Direction Definitions
+ * Used to set pin direction as input or output.
+ */
+#define INPUT       0
+#define OUTPUT      1
+
+/*
+ * Pin Level Definitions
+ * Used to set or read pin state (HIGH/LOW).
+ */
+#define LOW         0
+#define HIGH        1
+
+/*
+ * Enable/Disable Options
+ * Used for enabling/disabling pull-up/pull-down resistors.
+ */
+#define ENABLE      1
+#define DISABLE     0
+
+
+/******************************************************************************
+ * Function Prototypes
+ * API for GPIO pin configuration and control.
+ ******************************************************************************/
+
+
+/*
+ * DIO_Init
+ * Initializes a GPIO pin as input or output.
+ */
+void DIO_Init(uint8_t port, uint8_t pin, uint8_t direction);
+
+/*
+ * DIO_WritePin
+ * Writes a value (HIGH/LOW) to a GPIO pin.
+ */
+void DIO_WritePin(uint8_t port, uint8_t pin, uint8_t value);
+
+/*
+ * DIO_ReadPin
+ * Reads the value of a GPIO pin (returns HIGH/LOW).
+ */
+uint8_t DIO_ReadPin(uint8_t port, uint8_t pin);
+
+/*
+ * DIO_TogglePin
+ * Toggles the value of a GPIO pin.
+ */
+void DIO_TogglePin(uint8_t port, uint8_t pin);
+
+/*
+ * DIO_SetPUR
+ * Enables or disables the internal pull-up resistor on a pin.
+ */
+void DIO_SetPUR(uint8_t port, uint8_t pin, uint8_t enable);
+
+/*
+ * DIO_SetPDR
+ * Enables or disables the internal pull-down resistor on a pin.
+ */
+void DIO_SetPDR(uint8_t port, uint8_t pin, uint8_t enable);
+
+#endif /* DIO_H_ */
+
+/******************************************************************************
+ * File: adc.h
+ * Module: ADC (Analog to Digital Converter)
+ * Description: Header file for TM4C123GH6PM ADC Driver
+ * Author: Ahmedhh
+ * Date: December 8, 2025
+ ******************************************************************************/
+
+#ifndef ADC_H_
+#define ADC_H_
+
+/******************************************************************************
+ *                              Definitions                                    *
+ ******************************************************************************/
+
+/*
+ * ADC Module Definitions
+ */
+#define ADC_MODULE_0        0
+#define ADC_MODULE_1        1
+
+/*
+ * ADC Sample Sequencer Definitions
+ */
+#define ADC_SS0             0
+#define ADC_SS1             1
+#define ADC_SS2             2
+#define ADC_SS3             3
+
+/*
+ * ADC Channel Definitions (for PE3, we use AIN0)
+ * PE3 = AIN0
+ * PE2 = AIN1
+ * PE1 = AIN2
+ * PE0 = AIN3
+ */
+#define ADC_CHANNEL_0       0
+#define ADC_CHANNEL_1       1
+#define ADC_CHANNEL_2       2
+#define ADC_CHANNEL_3       3
+#define ADC_CHANNEL_4       4
+#define ADC_CHANNEL_5       5
+#define ADC_CHANNEL_6       6
+#define ADC_CHANNEL_7       7
+#define ADC_CHANNEL_8       8
+#define ADC_CHANNEL_9       9
+#define ADC_CHANNEL_10      10
+#define ADC_CHANNEL_11      11
+
+/*
+ * ADC Resolution: 12-bit ADC (0-4095)
+ */
+#define ADC_MAX_VALUE       4095
+
+/******************************************************************************
+ *                         Function Prototypes                                 *
+ ******************************************************************************/
+
+/*
+ * Description: Initializes ADC0 Sequencer 3 for single-ended sampling
+ * Parameters:
+ *   - channel: ADC input channel (0-11)
+ * Returns: None
+ * Note: PE3 corresponds to AIN0 (channel 0)
+ */
+void ADC_Init(uint8_t channel);
+
+/*
+ * Description: Reads a single sample from the ADC
+ * Parameters: None
+ * Returns: 12-bit ADC conversion result (0-4095)
+ */
+uint16_t ADC_Read(void);
+
+/*
+ * Description: Converts ADC value to millivolts (assuming 3.3V reference)
+ * Parameters:
+ *   - adcValue: Raw ADC reading (0-4095)
+ * Returns: Voltage in millivolts (0-3300)
+ */
+uint32_t ADC_ToMillivolts(uint16_t adcValue);
+
+#endif /* ADC_H_ */
+
+/******************************************************************************
+ * File: systick.h
+ * Module: SysTick (System Timer)
+ * Description: 1 ms interrupt time base + a "one second passed" flag
+ * Author: Ahmedhh
+ * Date: December 3, 2026
+ ******************************************************************************/
+
+#ifndef SYSTICK_H_
+#define SYSTICK_H_
+
+#define SYSTICK_RELOAD_1MS      16000   /* 16 MHz -> 16000 counts = 1 ms */
+
+/* Starts SysTick with a 1 ms interrupt. Call __asm("  CPSIE I") after it. */
+void SysTick_Init(void);
+
+/* Milliseconds since SysTick_Init */
+uint32_t Millis(void);
+
+/* Returns 1 once every second (the flag is cleared when read) */
+uint8_t SysTick_SecondElapsed(void);
+
+/* Interrupt service routine (vector table in startup_ewarm.c) */
+void Home_SysTick_Handler(void);
+
+#endif /* SYSTICK_H_ */
+
+/******************************************************************************
+ * File: uart1.h
+ * Module: UART1 (Universal Asynchronous Receiver/Transmitter)
+ * Description: Header file for TM4C123GH6PM UART1 Driver (Register Level)
+ *              Receive is INTERRUPT driven: every received byte is stored
+ *              by Home_UART1_Handler in a ring buffer, to reduce byte loss
+ *              while the main loop is busy.
+ * Author: Ahmedhh
+ * Date: December 3, 2026
+ *
+ * Configuration:
+ *   - UART1 (PB0: U1Rx  <- HC-05 TXD,  PB1: U1Tx -> HC-05 RXD)
+ *   - Baud Rate: 9600   (HC-05 default)
+ *   - Data: 8 bits, Parity: None, Stop: 1 bit, FIFOs off (1 interrupt per byte)
+ *   - System Clock: 16 MHz
+ ******************************************************************************/
+
+#ifndef UART1_H_
+#define UART1_H_
+
+#define UART1_RX_BUFFER_SIZE    128      /* bytes kept until the main loop reads them */
+
+/*
+ * UART1_Init
+ * 9600 baud, 8N1 on PB0/PB1, receive interrupt enabled (NVIC interrupt 6).
+ */
+void UART1_Init(void);
+
+/*
+ * UART1_SendChar
+ * Transmits a single character. Waits while the transmitter is busy.
+ */
+void UART1_SendChar(char data);
+
+/*
+ * UART1_SendString
+ * Transmits a null-terminated string.
+ */
+void UART1_SendString(const char *str);
+
+/*
+ * UART1_IsDataAvailable
+ * Returns 1 if the ring buffer holds at least one received character.
+ */
+uint8_t UART1_IsDataAvailable(void);
+
+/*
+ * UART1_ReadChar
+ * Takes the oldest character out of the ring buffer.
+ * Call only when UART1_IsDataAvailable() returned 1.
+ */
+char UART1_ReadChar(void);
+
+/*
+ * Home_UART1_Handler
+ * Interrupt service routine (vector table in startup_ewarm.c).
+ */
+void Home_UART1_Handler(void);
+
+uint8_t UART1_TakeRxFault(void);
+
+#endif /* UART1_H_ */
+
+/******************************************************************************
+ * File: relay.h
+ * Module: Relay HAL (Hardware Abstraction Layer)
+ * Description: Lamp relay (PA2) and plug relay (PA3) on a 2-channel module
+ * Author: Ahmedhh
+ * Date: December 2, 2026
+ ******************************************************************************/
+
+#ifndef RELAY_H_
+#define RELAY_H_
+
+/******************************************************************************
+ *                              Definitions                                    *
+ ******************************************************************************/
+
+/* Relay identifiers */
+#define RELAY_LAMP          0
+#define RELAY_PLUG          1
+
+/* Pin map (fixed for every team) */
+#define RELAY_PORT          PORTA
+#define RELAY_LAMP_PIN      PIN2
+#define RELAY_PLUG_PIN      PIN3
+
+/*
+ * Most 5 V relay modules with an optocoupler are ACTIVE-LOW:
+ *   IN = LOW  -> relay ON  (LED on, contact COM-NO closed)
+ *   IN = HIGH -> relay OFF
+ * Check your module (H/L jumper). If yours is active-HIGH, change to HIGH.
+ */
+#define RELAY_ACTIVE_LEVEL  LOW
+
+#define RELAY_OFF           0
+#define RELAY_ON            1
+
+/******************************************************************************
+ *                          Function Prototypes                                *
+ ******************************************************************************/
+
+/* Configures PA2 and PA3 as outputs and switches both relays OFF */
+void Relay_Init(void);
+
+/* Switches one relay: relay = RELAY_LAMP or RELAY_PLUG, state = RELAY_ON/OFF */
+void Relay_Set(uint8_t relay, uint8_t state);
+
+/* Returns the last commanded state of a relay (RELAY_ON/RELAY_OFF) */
+uint8_t Relay_Get(uint8_t relay);
+
+#endif /* RELAY_H_ */
+
+/******************************************************************************
+ * File: door.h
+ * Module: Door HAL (Magnetic reed switch)
+ * Description: Door status on PA4 (other switch wire to GND).
+ *              A GPIO edge interrupt tells us the moment the door moves;
+ *              the main loop confirms the level after 50 ms (debounce).
+ * Author: Ahmedhh
+ * Date: December 3, 2026
+ ******************************************************************************/
+
+#ifndef DOOR_H_
+#define DOOR_H_
+
+#define DOOR_PORT           PORTA
+#define DOOR_PIN            PIN4
+
+/*
+ * Magnet near (door closed) -> switch closed -> PA4 pulled to GND -> 0
+ * Magnet away (door open)   -> switch open   -> internal pull-up -> 1
+ */
+#define DOOR_CLOSED         0
+#define DOOR_OPEN           1
+
+#define DOOR_DEBOUNCE_MS    50      /* wait for the contacts to stop bouncing */
+
+/* PA4 input with pull-up, interrupt on both edges (NVIC interrupt 0) */
+void Door_Init(void);
+
+/*
+ * Door_Update
+ * Call from the main loop with nowMs = Millis().
+ * Returns 1 only when the door really changed state, else 0.
+ */
+uint8_t Door_Update(uint32_t nowMs);
+
+/* DOOR_OPEN or DOOR_CLOSED */
+uint8_t Door_GetState(void);
+
+/* Interrupt service routine (vector table in startup_ewarm.c) */
+void Home_GPIOA_Handler(void);
+
+#endif /* DOOR_H_ */
+
+/******************************************************************************
+ * File: lm35.h
+ * Module: LM35 HAL (Temperature sensor)
+ * Description: LM35 OUT on PE3 (AIN0), 10 mV per degree C
+ * Author: Ahmedhh
+ * Date: December 2, 2026
+ ******************************************************************************/
+
+#ifndef LM35_H_
+#define LM35_H_
+
+#define LM35_ADC_CHANNEL    0       /* PE3 = AIN0 */
+#define LM35_SAMPLES        16      /* Average 16 readings to reduce noise */
+
+/* Initializes ADC0 SS3 on AIN0 */
+void LM35_Init(void);
+
+/*
+ * LM35_ReadTenths
+ * Returns the temperature in tenths of a degree: 275 means 27.5 C.
+ * Trick: 10 mV per C  ->  1 mV = 0.1 C  ->  millivolts == tenths of a degree.
+ */
+int16_t LM35_ReadTenths(void);
+
+#endif /* LM35_H_ */
+
+/******************************************************************************
+ * File: bluetooth.h
+ * Module: Bluetooth HAL (HC-05 on UART1)
+ * Description: Sends and receives newline-terminated text lines
+ * Author: Ahmedhh
+ * Date: December 2, 2026
+ ******************************************************************************/
+
+#ifndef BLUETOOTH_H_
+#define BLUETOOTH_H_
+
+#define BT_LINE_MAX     24      /* Longest line we accept, e.g. "LIMIT:30" */
+
+/* Starts UART1 at 9600 baud */
+void BT_Init(void);
+
+/* Sends text followed by '\n' */
+void BT_SendLine(const char *text);
+
+/*
+ * BT_ReadLine
+ * Non-blocking. Collects characters until '\n'.
+ * Returns 1 and copies the line (without '\r' or '\n') into out when a line
+ * is complete; returns 0 otherwise. out must hold BT_LINE_MAX bytes.
+ */
+uint8_t BT_ReadLine(char *out);
+
+#endif /* BLUETOOTH_H_ */
+
+/******************************************************************************
+ * File: protocol.h
+ * Module: Protocol (App <-> Board text messages)
+ * Description: Turns one received text line into a Command.
+ *              Pure C logic: no registers.
+ * Author: Ahmedhh
+ * Date: December 2, 2026
+ ******************************************************************************/
+
+#ifndef PROTOCOL_H_
+#define PROTOCOL_H_
+
+/* Every command the app may send */
+typedef enum
+{
+    CMD_LAMP,       /* "LAMP:1" / "LAMP:0"  */
+    CMD_PLUG,       /* "PLUG:1" / "PLUG:0"  */
+    CMD_LIMIT,      /* "LIMIT:30"           */
+    CMD_STATUS,     /* "STATUS?"            */
+    CMD_UNKNOWN     /* anything else        */
+} CommandType;
+
+/* A parsed command: what to do and with which number */
+typedef struct
+{
+    CommandType type;
+    int16_t value;
+} Command;
+
+/*
+ * Protocol_Parse
+ * line: text without '\n', e.g. "LIMIT:30"
+ * Returns the command. Invalid text gives type CMD_UNKNOWN.
+ */
+Command Protocol_Parse(const char *line);
+
+#endif /* PROTOCOL_H_ */
+
+/******************************************************************************
+ * File: app.h
+ * Module: Application logic
+ * Description: Executes commands, builds the messages for the phone,
+ *              decides the temperature alarm.
+ * Author: Ahmedhh
+ * Date: December 2, 2026
+ ******************************************************************************/
+
+#ifndef APP_H_
+#define APP_H_
+
+#define APP_DEFAULT_LIMIT   30      /* Degrees C until the app sends LIMIT */
+
+/* Resets the state: relays off, limit = 30, no alarm */
+void App_Init(uint8_t doorState);
+
+/* One full line arrived from the phone (e.g. "LAMP:1") */
+void App_HandleLine(const char *line);
+
+/* The debounced door state changed: sends DOOR:OPEN / DOOR:CLOSED */
+void App_OnDoorChange(uint8_t doorState);
+
+/* Called every second: sends TEMP:xx.x and ALARM:x when it changes */
+void App_OnTemperature(int16_t tempTenths);
+
+/* Writes tenths as text: 275 -> "27.5", -12 -> "-1.2" */
+void App_FormatTenths(int16_t tenths, char *out);
+
+/* Current alarm state (1 above the limit) and limit */
+uint8_t App_GetAlarm(void);
+int16_t App_GetLimit(void);
+
+#endif /* APP_H_ */
+
+/* ===== MCAL/dio ===== */
+
+/******************************************************************************
+ * File: dio.c
+ * Module: DIO (Digital Input/Output)
+ * Description: Source file for TM4C123GH6PM GPIO Driver
+ * Author: Ahmedhh
+ * Date: November 22, 2025
+ ******************************************************************************/
+
+
+/******************************************************************************
+ * Macros
+ * Helper macros for register access and configuration.
+ ******************************************************************************/
+
+#define GPIO_LOCK_KEY           0x4C4F434B
+
+/* Helper macros to get register address based on port (0-5) */
+#define GET_GPIO_DATA(port)   ((port) == 0 ? &GPIO_PORTA_DATA_R : \
+                               (port) == 1 ? &GPIO_PORTB_DATA_R : \
+                               (port) == 2 ? &GPIO_PORTC_DATA_R : \
+                               (port) == 3 ? &GPIO_PORTD_DATA_R : \
+                               (port) == 4 ? &GPIO_PORTE_DATA_R : \
+                               &GPIO_PORTF_DATA_R)
+
+#define GET_GPIO_DIR(port)    ((port) == 0 ? &GPIO_PORTA_DIR_R : \
+                               (port) == 1 ? &GPIO_PORTB_DIR_R : \
+                               (port) == 2 ? &GPIO_PORTC_DIR_R : \
+                               (port) == 3 ? &GPIO_PORTD_DIR_R : \
+                               (port) == 4 ? &GPIO_PORTE_DIR_R : \
+                               &GPIO_PORTF_DIR_R)
+
+#define GET_GPIO_DEN(port)    ((port) == 0 ? &GPIO_PORTA_DEN_R : \
+                               (port) == 1 ? &GPIO_PORTB_DEN_R : \
+                               (port) == 2 ? &GPIO_PORTC_DEN_R : \
+                               (port) == 3 ? &GPIO_PORTD_DEN_R : \
+                               (port) == 4 ? &GPIO_PORTE_DEN_R : \
+                               &GPIO_PORTF_DEN_R)
+
+#define GET_GPIO_AFSEL(port)  ((port) == 0 ? &GPIO_PORTA_AFSEL_R : \
+                               (port) == 1 ? &GPIO_PORTB_AFSEL_R : \
+                               (port) == 2 ? &GPIO_PORTC_AFSEL_R : \
+                               (port) == 3 ? &GPIO_PORTD_AFSEL_R : \
+                               (port) == 4 ? &GPIO_PORTE_AFSEL_R : \
+                               &GPIO_PORTF_AFSEL_R)
+
+#define GET_GPIO_PUR(port)    ((port) == 0 ? &GPIO_PORTA_PUR_R : \
+                               (port) == 1 ? &GPIO_PORTB_PUR_R : \
+                               (port) == 2 ? &GPIO_PORTC_PUR_R : \
+                               (port) == 3 ? &GPIO_PORTD_PUR_R : \
+                               (port) == 4 ? &GPIO_PORTE_PUR_R : \
+                               &GPIO_PORTF_PUR_R)
+
+#define GET_GPIO_PDR(port)    ((port) == 0 ? &GPIO_PORTA_PDR_R : \
+                               (port) == 1 ? &GPIO_PORTB_PDR_R : \
+                               (port) == 2 ? &GPIO_PORTC_PDR_R : \
+                               (port) == 3 ? &GPIO_PORTD_PDR_R : \
+                               (port) == 4 ? &GPIO_PORTE_PDR_R : \
+                               &GPIO_PORTF_PDR_R)
+
+#define GET_GPIO_LOCK(port)   ((port) == 0 ? &GPIO_PORTA_LOCK_R : \
+                               (port) == 1 ? &GPIO_PORTB_LOCK_R : \
+                               (port) == 2 ? &GPIO_PORTC_LOCK_R : \
+                               (port) == 3 ? &GPIO_PORTD_LOCK_R : \
+                               (port) == 4 ? &GPIO_PORTE_LOCK_R : \
+                               &GPIO_PORTF_LOCK_R)
+
+#define GET_GPIO_CR(port)     ((port) == 0 ? &GPIO_PORTA_CR_R : \
+                               (port) == 1 ? &GPIO_PORTB_CR_R : \
+                               (port) == 2 ? &GPIO_PORTC_CR_R : \
+                               (port) == 3 ? &GPIO_PORTD_CR_R : \
+                               (port) == 4 ? &GPIO_PORTE_CR_R : \
+                               &GPIO_PORTF_CR_R)
+
+/******************************************************************************
+ *                              Function Implementations                       *
+ ******************************************************************************/
+
+
+/*
+ * DIO_Init
+ * Enables the clock for the specified port and configures the pin as input or output.
+ * Unlocks special pins if required, disables alternate functions, and enables digital mode.
+ */
+void DIO_Init(uint8_t port, uint8_t pin, uint8_t direction) {
+    SYSCTL_RCGCGPIO_R |= (1U << port);
+    while (!(SYSCTL_PRGPIO_R & (1U << port))) {}
+
+    // Unlock the port (critical for PD7, PF0)
+    *GET_GPIO_LOCK(port) = GPIO_LOCK_KEY;
+    *GET_GPIO_CR(port) |= (1 << pin); // Unlock this specific pin
+    
+    // Disable alternate function and analog mode
+    *GET_GPIO_AFSEL(port) &= ~(1 << pin); // Disable alternate function
+    
+    // Disable analog mode (important for Port C and D)
+    if (port == 2 || port == 3) { // PORTC or PORTD
+        volatile unsigned long *amsel = (port == 2) ? 
+            (volatile unsigned long *)0x40006528 :  // PORTC AMSEL
+            (volatile unsigned long *)0x40007528;   // PORTD AMSEL
+        *amsel &= ~(1 << pin);
+    }
+
+    // Set direction
+    if (direction) {
+        *GET_GPIO_DIR(port) |= (1 << pin); // Output
+    } else {
+        *GET_GPIO_DIR(port) &= ~(1 << pin); // Input
+    }
+    
+    *GET_GPIO_DEN(port) |= (1 << pin); // Enable digital function
+    *GET_GPIO_LOCK(port) = 0; // Lock again
+}
+
+
+/*
+ * DIO_WritePin
+ * Sets the output value of a GPIO pin (HIGH or LOW).
+ */
+void DIO_WritePin(uint8_t port, uint8_t pin, uint8_t value) {
+    if (value) {
+        *GET_GPIO_DATA(port) |= (1 << pin);
+    } else {
+        *GET_GPIO_DATA(port) &= ~(1 << pin);
+    }
+}
+
+
+/*
+ * DIO_ReadPin
+ * Reads the current value of a GPIO pin (returns HIGH or LOW).
+ */
+uint8_t DIO_ReadPin(uint8_t port, uint8_t pin) {
+    return ((*GET_GPIO_DATA(port) & (1 << pin)) != 0);
+}
+
+
+/*
+ * DIO_TogglePin
+ * Toggles the output value of a GPIO pin.
+ */
+void DIO_TogglePin(uint8_t port, uint8_t pin) {
+    *GET_GPIO_DATA(port) ^= (1 << pin);
+}
+
+
+/*
+ * DIO_SetPUR
+ * Enables or disables the internal pull-up resistor on a GPIO pin.
+ */
+void DIO_SetPUR(uint8_t port, uint8_t pin, uint8_t enable) {
+    if (enable) {
+        *GET_GPIO_PUR(port) |= (1 << pin);
+    } else {
+        *GET_GPIO_PUR(port) &= ~(1 << pin);
+    }
+}
+
+/*
+ * DIO_SetPDR
+ * Enables or disables the internal pull-down resistor on a GPIO pin.
+ */
+void DIO_SetPDR(uint8_t port, uint8_t pin, uint8_t enable) {
+    if (enable) {
+        *GET_GPIO_PDR(port) |= (1 << pin);
+    } else {
+        *GET_GPIO_PDR(port) &= ~(1 << pin);
+    }
+}
+
+
+/* ===== MCAL/adc ===== */
+/******************************************************************************
+ * File: adc.c
+ * Module: ADC (Analog to Digital Converter)
+ * Description: Source file for TM4C123GH6PM ADC Driver
+ * Author: Ahmedhh
+ * Date: December 8, 2025
+ ******************************************************************************/
+
+/******************************************************************************
+ *                         Function Definitions                                *
+ ******************************************************************************/
+
+/*
+ * Description: Initializes ADC0 Sequencer 3 for single-ended sampling
+ * Parameters:
+ *   - channel: ADC input channel (0-11)
+ * Returns: None
+ * Note: PE3 corresponds to AIN0 (channel 0)
+ */
+void ADC_Init(uint8_t channel)
+{
+    /* Enable ADC0 clock */
+    SYSCTL_RCGCADC_R |= 0x01;           /* Enable ADC0 clock */
+    while (!(SYSCTL_PRADC_R & 0x01U)) {}
+    
+    /* Enable GPIO Port E clock */
+    SYSCTL_RCGCGPIO_R |= 0x10;          /* Enable Port E clock */
+    while (!(SYSCTL_PRGPIO_R & 0x10U)) {}
+    
+    /* Configure PE3 as analog input */
+    GPIO_PORTE_DIR_R &= ~0x08;          /* Set PE3 as input */
+    GPIO_PORTE_AFSEL_R |= 0x08;         /* Enable alternate function on PE3 */
+    GPIO_PORTE_DEN_R &= ~0x08;          /* Disable digital I/O on PE3 */
+    GPIO_PORTE_AMSEL_R |= 0x08;         /* Enable analog function on PE3 */
+    
+    /* Configure ADC0 */
+    ADC0_ACTSS_R &= ~0x08;              /* Disable Sample Sequencer 3 during configuration */
+    ADC0_EMUX_R &= ~0xF000;             /* Software trigger for SS3 */
+    ADC0_SSMUX3_R = (channel & 0x0F);   /* Set channel for SS3 */
+    ADC0_SSCTL3_R = 0x06;               /* Set control bits: END0 and IE0 */
+    ADC0_SAC_R = 0x00;                  /* Disable hardware averaging */
+    ADC0_CTL_R &= ~0x01;                /* Clear VREF bit to use internal 3.3V reference */
+    ADC0_ISC_R = 0x08;
+    ADC0_ACTSS_R |= 0x08;               /* Enable Sample Sequencer 3 */
+}
+
+/*
+ * Description: Reads a single sample from the ADC
+ * Parameters: None
+ * Returns: 12-bit ADC conversion result (0-4095)
+ */
+uint16_t ADC_Read(void)
+{
+    uint16_t result;
+    volatile uint32_t delay;
+    
+    ADC0_PSSI_R = 0x08;                 /* Initiate SS3 conversion */
+    while((ADC0_RIS_R & 0x08) == 0);    /* Wait for conversion complete */
+    result = ADC0_SSFIFO3_R & 0xFFF;    /* Read 12-bit result */
+    ADC0_ISC_R = 0x08;                  /* Clear completion flag */
+    
+    /* Small delay to allow settling */
+    for(delay = 0; delay < 10; delay++);
+    
+    return result;
+}
+
+/*
+ * Description: Converts ADC value to millivolts (assuming 3.3V reference)
+ * Parameters:
+ *   - adcValue: Raw ADC reading (0-4095)
+ * Returns: Voltage in millivolts (0-3300)
+ */
+uint32_t ADC_ToMillivolts(uint16_t adcValue)
+{
+    /* Convert to millivolts: (adcValue * 3300) / 4095 */
+    return (adcValue * 3300UL) / 4095UL;
+}
+
+
+/* ===== MCAL/systick ===== */
+/******************************************************************************
+ * File: systick.c
+ * Module: SysTick (System Timer)
+ * Description: 1 ms interrupt time base + a "one second passed" flag
+ * Author: Ahmedhh
+ * Date: December 3, 2026
+ ******************************************************************************/
+
+static volatile uint32_t msTicks = 0;      /* counts milliseconds            */
+static volatile uint8_t secondFlag = 0;    /* set by the ISR every 1000 ms   */
+
+/*
+ * SysTick_Init
+ * RELOAD = 16000 - 1 -> one interrupt every 1 ms at 16 MHz.
+ * CTRL = 0x07 -> ENABLE | TICKINT | CLK_SRC (system clock)
+ */
+void SysTick_Init(void)
+{
+    NVIC_ST_CTRL_R = 0;                         /* Disable during setup */
+    NVIC_ST_RELOAD_R = SYSTICK_RELOAD_1MS - 1;  /* 1 ms period          */
+    NVIC_ST_CURRENT_R = 0;                      /* Clear current value  */
+    NVIC_ST_CTRL_R = 0x07;                      /* Enable + interrupt   */
+}
+
+/*
+ * Home_SysTick_Handler
+ * Called by the hardware every 1 ms.
+ */
+void Home_SysTick_Handler(void)
+{
+    msTicks++;
+    if ((msTicks % 1000) == 0)
+    {
+        secondFlag = 1;
+    }
+}
+
+uint32_t Millis(void)
+{
+    return msTicks;
+}
+
+/*
+ * SysTick_SecondElapsed
+ * Read-and-clear: the main loop sees each second exactly once.
+ */
+uint8_t SysTick_SecondElapsed(void)
+{
+    uint8_t elapsed;
+    __istate_t state = __get_interrupt_state();
+    __disable_interrupt();
+    elapsed = secondFlag;
+    secondFlag = 0;
+    __set_interrupt_state(state);
+    return elapsed;
+}
+
+
+/* ===== MCAL/uart1 ===== */
+/******************************************************************************
+ * File: uart1.c
+ * Module: UART1 (Universal Asynchronous Receiver/Transmitter)
+ * Description: Source file for TM4C123GH6PM UART1 Driver (Register Level)
+ *              Interrupt-driven receive with a ring buffer.
+ * Author: Ahmedhh
+ * Date: December 3, 2026
+ ******************************************************************************/
+
+/******************************************************************************
+ *                              Ring buffer                                    *
+ * Home_UART1_Handler writes at rxHead, the main loop reads at rxTail.              *
+ * Empty when rxHead == rxTail.                                                *
+ ******************************************************************************/
+
+static volatile char rxBuffer[UART1_RX_BUFFER_SIZE];
+static volatile uint8_t rxHead = 0;
+static volatile uint8_t rxTail = 0;
+static volatile uint8_t rxFault = 0;
+
+/******************************************************************************
+ *                          Function Implementations                           *
+ ******************************************************************************/
+
+/*
+ * UART1_Init
+ *
+ * Baud Rate Calculation:
+ *   BRD  = 16,000,000 / (16 * 9600) = 104.166667
+ *   BRDI = 104
+ *   UARTFBRD[DIVFRAC] = integer(0.166667 * 64 + 0.5) = integer(11.17) = 11
+ *   Real baud = 16,000,000 / (16 * (104 + 11/64)) = 9599.5  (error 0.005 %)
+ */
+void UART1_Init(void)
+{
+
+    /* 1. Enable clock for UART1 and GPIOB */
+    SYSCTL_RCGCUART_R |= 0x02;      /* UART1 clock (bit 1) */
+    SYSCTL_RCGCGPIO_R |= 0x02;      /* PORTB clock (bit 1) */
+    while (!(SYSCTL_PRUART_R & 0x02U)) {}
+    while (!(SYSCTL_PRGPIO_R & 0x02U)) {}
+
+    /* 2. Disable UART1 before configuration */
+    UART1_CTL_R = 0;
+    UART1_CC_R = 0x05; /* PIOSC 16 MHz, same as successful echo test */
+
+    /* 3. Baud rate 9600 */
+    UART1_IBRD_R = 104;             /* Integer part */
+    UART1_FBRD_R = 11;              /* Fractional part */
+
+    /* 4. 8 data bits, no parity, 1 stop bit, FIFOs OFF -> one interrupt per byte */
+    UART1_LCRH_R = 0x70U; /* 8N1, FIFO enabled */
+
+    /* 5. PB0 (U1Rx) and PB1 (U1Tx) */
+    GPIO_PORTB_AFSEL_R |= 0x03;     /* Alternate function on PB0, PB1 */
+    GPIO_PORTB_PCTL_R = (GPIO_PORTB_PCTL_R & 0xFFFFFF00) | 0x00000011; /* PMC0 = PMC1 = 1 (UART) */
+    GPIO_PORTB_DEN_R |= 0x03;       /* Digital enable */
+    GPIO_PORTB_AMSEL_R &= ~0x03;    /* No analog */
+
+    /* 6. Receive interrupt */
+    UART1_ICR_R = 0x7FFU;          /* Clear any old flag */
+    UART1_IM_R = 0x50U; /* RX and receive-timeout interrupts */     /* Interrupt when a byte arrives */
+    NVIC_EN0_R = (1 << 6);         /* UART1 is interrupt number 6 in the NVIC */
+
+    /* 7. Enable UART, transmitter and receiver */
+    UART1_CTL_R = (UART_CTL_UARTEN | UART_CTL_TXE | UART_CTL_RXE);
+}
+
+/*
+ * Home_UART1_Handler
+ * Runs automatically for every received byte. Keep it short:
+ * copy the byte into the ring buffer and clear the flag.
+ */
+void Home_UART1_Handler(void)
+{
+    uint8_t next;
+    uint32_t data;
+    char c;
+
+    while ((UART1_FR_R & UART_FR_RXFE) == 0)        /* while a byte is waiting */
+    {
+        data = UART1_DR_R;
+        c = (char)(data & 0xFF);
+        if (data & 0xF00U) { rxFault = 1; UART1_ECR_R = 0xFFU; }
+        next = (uint8_t)((rxHead + 1) % UART1_RX_BUFFER_SIZE);
+        if (rxFault) { continue; }
+        if (next != rxTail)
+        {
+            rxBuffer[rxHead] = c;
+            rxHead = next;
+        }
+        else { rxFault = 1; }
+    }
+    UART1_ICR_R = 0x50U;                    /* acknowledge the interrupt */
+}
+
+/*
+ * UART1_SendChar
+ * Waits until the transmitter can take a byte (TXFF = 0), then writes it.
+ */
+void UART1_SendChar(char data)
+{
+    while ((UART1_FR_R & UART_FR_TXFF) != 0);
+    UART1_DR_R = data;
+}
+
+/*
+ * UART1_SendString
+ */
+void UART1_SendString(const char *str)
+{
+    while (*str != '\0')
+    {
+        UART1_SendChar(*str);
+        str++;
+    }
+}
+
+/*
+ * UART1_IsDataAvailable
+ */
+uint8_t UART1_IsDataAvailable(void)
+{
+    return (rxHead != rxTail) ? 1 : 0;
+}
+
+/*
+ * UART1_ReadChar
+ */
+char UART1_ReadChar(void)
+{
+    char c = rxBuffer[rxTail];
+    rxTail = (uint8_t)((rxTail + 1) % UART1_RX_BUFFER_SIZE);
+    return c;
+}
+
+/* Flush a damaged stream; the line parser resynchronizes at the next LF. */
+uint8_t UART1_TakeRxFault(void)
+{
+    uint8_t fault;
+    __istate_t state = __get_interrupt_state();
+    __disable_interrupt();
+    fault = rxFault;
+    if (fault) { rxTail = rxHead; rxFault = 0; }
+    __set_interrupt_state(state);
+    return fault;
+}
+
+
+/* ===== HAL/relay ===== */
+/******************************************************************************
+ * File: relay.c
+ * Module: Relay HAL (Hardware Abstraction Layer)
+ * Description: Lamp relay (PA2) and plug relay (PA3) on a 2-channel module
+ * Author: Ahmedhh
+ * Date: December 2, 2026
+ ******************************************************************************/
+
+/* Remembers the logical state of each relay (index = RELAY_LAMP / RELAY_PLUG) */
+static uint8_t relayState[2] = {RELAY_OFF, RELAY_OFF};
+
+/*
+ * GetPin
+ * Maps a relay identifier to its TM4C123 pin.
+ */
+static uint8_t GetPin(uint8_t relay)
+{
+    return (relay == RELAY_LAMP) ? RELAY_LAMP_PIN : RELAY_PLUG_PIN;
+}
+
+/*
+ * Relay_Init
+ * PA2 and PA3 become outputs, then both relays are switched OFF.
+ */
+void Relay_Init(void)
+{
+    /* Preload inactive output levels before enabling the pins. */
+    SYSCTL_RCGCGPIO_R |= 0x01U;
+    while (!(SYSCTL_PRGPIO_R & 0x01U)) {}
+    GPIO_PORTA_AFSEL_R &= ~0x0CU;
+    GPIO_PORTA_AMSEL_R &= ~0x0CU;
+    GPIO_PORTA_PCTL_R &= ~0x0000FF00U;
+    GPIO_PORTA_ODR_R &= ~0x0CU;
+    if (RELAY_ACTIVE_LEVEL == LOW) GPIO_PORTA_DATA_R |= 0x0CU;
+    else GPIO_PORTA_DATA_R &= ~0x0CU;
+    GPIO_PORTA_DIR_R |= 0x0CU;
+    GPIO_PORTA_DEN_R |= 0x0CU;
+
+    Relay_Set(RELAY_LAMP, RELAY_OFF);
+    Relay_Set(RELAY_PLUG, RELAY_OFF);
+}
+
+/*
+ * Relay_Set
+ * ON  -> write the active level   (LOW on an active-low module)
+ * OFF -> write the inactive level (HIGH on an active-low module)
+ */
+void Relay_Set(uint8_t relay, uint8_t state)
+{
+    uint8_t level;
+
+    if (state == RELAY_ON)
+    {
+        level = RELAY_ACTIVE_LEVEL;
+    }
+    else
+    {
+        level = !RELAY_ACTIVE_LEVEL;
+    }
+
+    DIO_WritePin(RELAY_PORT, GetPin(relay), level);
+    relayState[relay] = state;
+}
+
+/*
+ * Relay_Get
+ * Returns the last state written with Relay_Set.
+ */
+uint8_t Relay_Get(uint8_t relay)
+{
+    return relayState[relay];
+}
+
+
+/* ===== HAL/door ===== */
+/******************************************************************************
+ * File: door.c
+ * Module: Door HAL (Magnetic reed switch)
+ * Description: Edge interrupt on PA4 + 50 ms debounce in the main loop.
+ * Author: Ahmedhh
+ * Date: December 3, 2026
+ ******************************************************************************/
+
+#define PA4_BIT     (1 << 4)
+
+static volatile uint8_t edgeSeen = 0;       /* set by the ISR             */
+static volatile uint32_t lastEdgeMs = 0;    /* time of the latest edge    */
+static uint8_t stableState;                 /* confirmed level of PA4     */
+
+/*
+ * Door_Init
+ * 1. PA4 = input with internal pull-up (the other reed wire is on GND).
+ * 2. Interrupt on BOTH edges: opening and closing both matter.
+ */
+void Door_Init(void)
+{
+    SYSCTL_RCGCGPIO_R |= 0x01U;
+    while (!(SYSCTL_PRGPIO_R & 0x01U)) {}
+    GPIO_PORTA_AFSEL_R &= ~PA4_BIT;
+    GPIO_PORTA_AMSEL_R &= ~PA4_BIT;
+    GPIO_PORTA_PCTL_R &= ~0x000F0000U;
+    GPIO_PORTA_DIR_R &= ~PA4_BIT;
+    GPIO_PORTA_PDR_R &= ~PA4_BIT;
+    GPIO_PORTA_PUR_R |= PA4_BIT;
+    GPIO_PORTA_DEN_R |= PA4_BIT;
+
+    GPIO_PORTA_IM_R &= ~PA4_BIT;
+    GPIO_PORTA_IS_R &= ~PA4_BIT;    /* edge-sensitive (not level)      */
+    GPIO_PORTA_IBE_R |= PA4_BIT;    /* both edges                      */
+    GPIO_PORTA_ICR_R = PA4_BIT;     /* clear any old flag              */
+    GPIO_PORTA_IM_R |= PA4_BIT;     /* unmask: PA4 may interrupt       */
+    NVIC_EN0_R = (1 << 0);         /* GPIO Port A is interrupt 0      */
+
+    stableState = DIO_ReadPin(DOOR_PORT, DOOR_PIN);
+}
+
+/*
+ * Home_GPIOA_Handler
+ * Runs on every edge of PA4, including each contact bounce.
+ * It only records WHEN the last edge happened.
+ */
+void Home_GPIOA_Handler(void)
+{
+    GPIO_PORTA_ICR_R = PA4_BIT;     /* acknowledge */
+    lastEdgeMs = Millis();
+    edgeSeen = 1;
+}
+
+/*
+ * Door_Update
+ * After an edge, wait until the pin has been quiet for 50 ms,
+ * then read it once. Bounces just push lastEdgeMs forward.
+ */
+uint8_t Door_Update(uint32_t nowMs)
+{
+    uint8_t raw;
+    uint8_t changed = 0;
+    __istate_t state = __get_interrupt_state();
+    (void)nowMs;
+    __disable_interrupt();
+    if (edgeSeen && ((Millis() - lastEdgeMs) >= DOOR_DEBOUNCE_MS))
+    {
+        edgeSeen = 0;
+        raw = DIO_ReadPin(DOOR_PORT, DOOR_PIN);
+        if (raw != stableState)
+        {
+            stableState = raw;
+            changed = 1;
+        }
+    }
+    __set_interrupt_state(state);
+    return changed;
+}
+
+/*
+ * Door_GetState
+ */
+uint8_t Door_GetState(void)
+{
+    return (stableState == 1) ? DOOR_OPEN : DOOR_CLOSED;
+}
+
+
+/* ===== HAL/lm35 ===== */
+/******************************************************************************
+ * File: lm35.c
+ * Module: LM35 HAL (Temperature sensor)
+ * Description: LM35 OUT on PE3 (AIN0), 10 mV per degree C
+ * Author: Ahmedhh
+ * Date: December 2, 2026
+ ******************************************************************************/
+
+/*
+ * LM35_Init
+ * Reuses the course ADC driver: ADC0, SS3, software trigger, PE3 analog.
+ */
+void LM35_Init(void)
+{
+    ADC_Init(LM35_ADC_CHANNEL);
+}
+
+/*
+ * LM35_ReadTenths
+ *   raw (0..4095) -> millivolts (0..3300) -> tenths of a degree
+ *   Example: 27.5 C -> 275 mV -> raw ~ 341 -> 341*3300/4095 = 274 -> 27.4 C
+ */
+int16_t LM35_ReadTenths(void)
+{
+    uint32_t sum = 0;
+    uint8_t i;
+
+    for (i = 0; i < LM35_SAMPLES; i++)
+    {
+        sum += ADC_Read();
+    }
+
+    return (int16_t)ADC_ToMillivolts((uint16_t)(sum / LM35_SAMPLES));
+}
+
+
+/* ===== HAL/bluetooth ===== */
+/******************************************************************************
+ * File: bluetooth.c
+ * Module: Bluetooth HAL (HC-05 on UART1)
+ * Description: Sends and receives newline-terminated text lines.
+ *              The bytes are already waiting in the UART1 ring buffer
+ *              (filled by Home_UART1_Handler); here we only assemble lines.
+ * Author: Ahmedhh
+ * Date: December 3, 2026
+ ******************************************************************************/
+
+static char lineBuffer[BT_LINE_MAX];  /* characters of the line being built */
+static uint8_t lineLength = 0;
+static uint8_t dropping = 0;          /* 1 = line too long, skip until '\n'  */
+
+void BT_Init(void)
+{
+    UART1_Init();
+    lineLength = 0;
+    dropping = 0;
+}
+
+void BT_SendLine(const char *text)
+{
+    UART1_SendString(text);
+    UART1_SendChar('\n');
+}
+
+/*
+ * BT_ReadLine
+ * Never waits. Takes what is in the ring buffer:
+ *   '\r'        -> ignored (many phone apps send "\r\n")
+ *   '\n'        -> line complete: copy it to out, return 1
+ *   too long    -> drop the whole line
+ */
+uint8_t BT_ReadLine(char *out)
+{
+    char c;
+    uint8_t i;
+
+    while (1)
+    {
+        if (UART1_TakeRxFault())
+        {
+            dropping = 1;
+            lineLength = 0;
+        }
+        if (!UART1_IsDataAvailable()) break;
+        c = UART1_ReadChar();
+
+        if (c == '\r')
+        {
+            continue;
+        }
+
+        if (c == '\n')
+        {
+            if (dropping)
+            {
+                dropping = 0;
+                lineLength = 0;
+                continue;
+            }
+            for (i = 0; i < lineLength; i++)
+            {
+                out[i] = lineBuffer[i];
+            }
+            out[lineLength] = '\0';
+            lineLength = 0;
+            return 1;
+        }
+
+        if (dropping)
+        {
+            continue;
+        }
+
+        if ((unsigned char)c < 32U || (unsigned char)c > 126U)
+        {
+            dropping = 1;
+            continue;
+        }
+
+        if (lineLength < (BT_LINE_MAX - 1))
+        {
+            lineBuffer[lineLength] = c;
+            lineLength++;
+        }
+        else
+        {
+            dropping = 1;
+        }
+    }
+
+    return 0;
+}
+
+
+/* ===== APP/protocol ===== */
+/******************************************************************************
+ * File: protocol.c
+ * Module: Protocol (App <-> Board text messages)
+ * Description: Turns one received text line into a Command.
+ * Author: Ahmedhh
+ * Date: December 2, 2026
+ ******************************************************************************/
+
+/*
+ * StartsWith
+ * Returns a pointer to the text after prefix, or 0 if line does not start
+ * with prefix. Example: StartsWith("LAMP:1", "LAMP:") -> "1"
+ */
+static const char *StartsWith(const char *line, const char *prefix)
+{
+    while (*prefix != '\0')
+    {
+        if (*line != *prefix)
+        {
+            return 0;
+        }
+        line++;
+        prefix++;
+    }
+    return line;
+}
+
+/*
+ * ParseBit
+ * Accepts exactly "0" or "1". Returns 0/1, or -1 when invalid.
+ */
+static int16_t ParseBit(const char *text)
+{
+    if ((text[0] == '0' || text[0] == '1') && text[1] == '\0')
+    {
+        return text[0] - '0';
+    }
+    return -1;
+}
+
+/*
+ * ParseWholeNumber
+ * Accepts an optional '-' then 1 to 3 digits ("30", "-5", "100").
+ * Returns 1 and stores the number in *value when valid, else 0.
+ */
+static uint8_t ParseWholeNumber(const char *text, int16_t *value)
+{
+    int16_t sign = 1;
+    int16_t result = 0;
+    uint8_t digits = 0;
+
+    if (*text == '-')
+    {
+        sign = -1;
+        text++;
+    }
+
+    while (*text != '\0')
+    {
+        if (*text < '0' || *text > '9' || digits == 3)
+        {
+            return 0;
+        }
+        result = (int16_t)(result * 10 + (*text - '0'));
+        digits++;
+        text++;
+    }
+
+    if (digits == 0)
+    {
+        return 0;
+    }
+
+    *value = (int16_t)(sign * result);
+    return 1;
+}
+
+/*
+ * Protocol_Parse
+ * Checks the prefix, then the value part.
+ */
+Command Protocol_Parse(const char *line)
+{
+    Command cmd = {CMD_UNKNOWN, 0};
+    const char *rest;
+
+    if ((rest = StartsWith(line, "LAMP:")) != 0)
+    {
+        cmd.value = ParseBit(rest);
+        cmd.type = (cmd.value >= 0) ? CMD_LAMP : CMD_UNKNOWN;
+    }
+    else if ((rest = StartsWith(line, "PLUG:")) != 0)
+    {
+        cmd.value = ParseBit(rest);
+        cmd.type = (cmd.value >= 0) ? CMD_PLUG : CMD_UNKNOWN;
+    }
+    else if ((rest = StartsWith(line, "LIMIT:")) != 0)
+    {
+        if (ParseWholeNumber(rest, &cmd.value))
+        {
+            cmd.type = CMD_LIMIT;
+        }
+    }
+    else if ((rest = StartsWith(line, "STATUS?")) != 0 && *rest == '\0')
+    {
+        cmd.type = CMD_STATUS;
+    }
+
+    if (cmd.type == CMD_UNKNOWN)
+    {
+        cmd.value = 0;
+    }
+    return cmd;
+}
+
+
+/* ===== APP/app ===== */
+/******************************************************************************
+ * File: app.c
+ * Module: Application logic
+ * Description: Executes commands, builds the messages for the phone,
+ *              decides the temperature alarm.
+ * Author: Ahmedhh
+ * Date: December 2, 2026
+ ******************************************************************************/
+
+/******************************************************************************
+ *                              State                                          *
+ ******************************************************************************/
+
+static int16_t limitC;          /* Temperature limit in whole degrees      */
+static int16_t lastTemp;        /* Last temperature in tenths              */
+static uint8_t alarmOn;         /* 1 while temperature is above the limit  */
+static uint8_t door;            /* DOOR_OPEN or DOOR_CLOSED                */
+
+/******************************************************************************
+ *                          Helper Functions                                   *
+ ******************************************************************************/
+
+/*
+ * CopyText
+ * Copies src to dst and returns a pointer to the end of dst (the '\0').
+ */
+static char *CopyText(char *dst, const char *src)
+{
+    while (*src != '\0')
+    {
+        *dst = *src;
+        dst++;
+        src++;
+    }
+    *dst = '\0';
+    return dst;
+}
+
+/*
+ * SendKeyValue
+ * Sends "<key><value>", e.g. SendKeyValue("TEMP:", "27.5") -> "TEMP:27.5"
+ */
+static void SendKeyValue(const char *key, const char *value)
+{
+    char msg[BT_LINE_MAX + 8];
+    CopyText(CopyText(msg, key), value);
+    BT_SendLine(msg);
+}
+
+/*
+ * IntToText
+ * Writes a whole number (may be negative) as text.
+ */
+static void IntToText(int16_t value, char *out)
+{
+    char temp[6];
+    uint8_t i = 0;
+    uint8_t j = 0;
+
+    if (value < 0)
+    {
+        out[j++] = '-';
+        value = (int16_t)(-value);
+    }
+    do
+    {
+        temp[i++] = (char)('0' + (value % 10));
+        value = (int16_t)(value / 10);
+    } while (value > 0);
+
+    while (i > 0)
+    {
+        out[j++] = temp[--i];
+    }
+    out[j] = '\0';
+}
+
+/*
+ * UpdateAlarm
+ * Alarm = 1 when temperature > limit. Sends ALARM only when it changes.
+ */
+static void UpdateAlarm(void)
+{
+    uint8_t newAlarm = (lastTemp > (int16_t)(limitC * 10)) ? 1 : 0;
+
+    if (newAlarm != alarmOn)
+    {
+        alarmOn = newAlarm;
+        BT_SendLine(alarmOn ? "ALARM:1" : "ALARM:0");
+    }
+}
+
+/******************************************************************************
+ *                          Function Implementations                           *
+ ******************************************************************************/
+
+void App_Init(uint8_t doorState)
+{
+    limitC = APP_DEFAULT_LIMIT;
+    lastTemp = 0;
+    alarmOn = 0;
+    door = doorState;
+}
+
+void App_FormatTenths(int16_t tenths, char *out)
+{
+    char *p = out;
+
+    if (tenths < 0)
+    {
+        *p++ = '-';
+        tenths = (int16_t)(-tenths);
+    }
+    IntToText((int16_t)(tenths / 10), p);   /* whole degrees */
+    while (*p != '\0')
+    {
+        p++;
+    }
+    *p++ = '.';
+    *p++ = (char)('0' + (tenths % 10));     /* one decimal   */
+    *p = '\0';
+}
+
+void App_HandleLine(const char *line)
+{
+    Command cmd = Protocol_Parse(line);
+    char text[8];
+
+    switch (cmd.type)
+    {
+        case CMD_LAMP:
+            Relay_Set(RELAY_LAMP, (uint8_t)cmd.value);
+            SendKeyValue("ACK:", line);
+            break;
+
+        case CMD_PLUG:
+            Relay_Set(RELAY_PLUG, (uint8_t)cmd.value);
+            SendKeyValue("ACK:", line);
+            break;
+
+        case CMD_LIMIT:
+            limitC = cmd.value;
+            SendKeyValue("ACK:", line);
+            UpdateAlarm();                    /* new limit may change the alarm */
+            break;
+
+        case CMD_STATUS:
+            BT_SendLine(Relay_Get(RELAY_LAMP) ? "LAMP:1" : "LAMP:0");
+            BT_SendLine(Relay_Get(RELAY_PLUG) ? "PLUG:1" : "PLUG:0");
+            BT_SendLine(door == DOOR_OPEN ? "DOOR:OPEN" : "DOOR:CLOSED");
+            App_FormatTenths(lastTemp, text);
+            SendKeyValue("TEMP:", text);
+            BT_SendLine(alarmOn ? "ALARM:1" : "ALARM:0");
+            break;
+
+        default:
+            SendKeyValue("ERR:", line);       /* optional: helps debugging */
+            break;
+    }
+}
+
+void App_OnDoorChange(uint8_t doorState)
+{
+    door = doorState;
+    BT_SendLine(door == DOOR_OPEN ? "DOOR:OPEN" : "DOOR:CLOSED");
+}
+
+void App_OnTemperature(int16_t tempTenths)
+{
+    char text[8];
+
+    lastTemp = tempTenths;
+    App_FormatTenths(tempTenths, text);
+    SendKeyValue("TEMP:", text);
+    UpdateAlarm();
+}
+
+uint8_t App_GetAlarm(void)
+{
+    return alarmOn;
+}
+
+int16_t App_GetLimit(void)
+{
+    return limitC;
+}
+
+/* ===== Runtime vector registration: no custom linker or startup required ===== */
+#define HOME_VTOR (*(volatile uint32_t *)0xE000ED08UL)
+#define HOME_VECTOR_COUNT 155U
+#if defined(__ICCARM__)
+#pragma data_alignment=1024
+static uint32_t homeVectors[HOME_VECTOR_COUNT];
+#else
+static uint32_t homeVectors[HOME_VECTOR_COUNT] __attribute__((aligned(1024)));
+#endif
+
+static void Home_InstallVectors(void)
+{
+    uint32_t i;
+    const volatile uint32_t *oldVectors =
+        (const volatile uint32_t *)(uintptr_t)HOME_VTOR;
+    /* Preserve existing exception and IRQ entries. Only replace our three. */
+    for (i = 0; i < HOME_VECTOR_COUNT; ++i)
+        homeVectors[i] = oldVectors[i];
+    homeVectors[15] = ((uint32_t)(uintptr_t)&Home_SysTick_Handler) | 1U;
+    homeVectors[16] = ((uint32_t)(uintptr_t)&Home_GPIOA_Handler) | 1U;
+    homeVectors[22] = ((uint32_t)(uintptr_t)&Home_UART1_Handler) | 1U;
+    __DSB();
+    HOME_VTOR = (uint32_t)(uintptr_t)homeVectors;
+    __DSB();
+    __ISB();
+}
+
+volatile uint32_t uptimeMs = 0;
+volatile int16_t temperatureTenths = 0;
+volatile uint8_t doorState = 0;
+volatile uint8_t alarmState = 0;
+volatile int16_t temperatureLimit = APP_DEFAULT_LIMIT;
+
+int main(void)
+{
+    char line[BT_LINE_MAX];
+    uint32_t lastSample;
+
+    __disable_interrupt();
+    Relay_Init();
+    Home_InstallVectors();
+    SysTick_Init();
+    Door_Init();
+    LM35_Init();
+    BT_Init();
+    __enable_interrupt();
+
+    doorState = Door_GetState();
+    App_Init(doorState);
+    App_OnDoorChange(doorState);
+    temperatureTenths = LM35_ReadTenths();
+    App_OnTemperature(temperatureTenths);
+    lastSample = Millis();
+
+    while (1)
+    {
+        if (BT_ReadLine(line))
+            App_HandleLine(line);
+        if (Door_Update(Millis()))
+        {
+            doorState = Door_GetState();
+            App_OnDoorChange(doorState);
+        }
+        uptimeMs = Millis();
+        if ((uint32_t)(uptimeMs - lastSample) >= 1000U)
+        {
+            lastSample = uptimeMs;
+            temperatureTenths = LM35_ReadTenths();
+            App_OnTemperature(temperatureTenths);
+        }
+        alarmState = App_GetAlarm();
+        temperatureLimit = App_GetLimit();
+        /* No blocking delays. IRQs collect incoming data and door edges. */
+    }
+}
